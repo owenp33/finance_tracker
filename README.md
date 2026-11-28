@@ -87,6 +87,154 @@ The essentials; [docs/backend.md](docs/backend.md) has the details.
 
 ---
 
+## Data Model
+
+Eleven tables, all reached through a user. Money is integer cents (`_cents`), rates are hundredths of a percent (`_bps`). The diagram is Mermaid code: paste it into [mermaid.live](https://mermaid.live) to rearrange it. [Data model](docs/backend.md#data-model) explains each table.
+
+```mermaid
+classDiagram
+  direction TB
+
+  class User {
+    <<users>>
+    +int id PK
+    +str username UNIQUE
+    +str email UNIQUE
+    +str password_hash
+    +datetime created_at
+  }
+
+  class Account {
+    <<accounts>>
+    +int id PK
+    +int user_id FK
+    +str acct_id_str
+    +str acct_name
+    +str kind
+    +int balance_cents
+    +int opening_balance_cents
+    +bool needs_attention
+    +int apr_bps
+    +str interest_frequency
+    +date interest_through
+  }
+
+  class Transaction {
+    <<transactions>>
+    +int id PK
+    +int account_id FK
+    +int recurring_id FK
+    +int recurring_index
+    +date date
+    +str vendor
+    +str category
+    +int amount_cents
+    +text notes
+    +bool is_transfer
+    +bool is_reimbursement
+    +int transfer_peer_id FK
+  }
+
+  class Recurring {
+    <<recurring>>
+    +int id PK
+    +int account_id FK
+    +int loan_account_id FK
+    +date start_date
+    +str vendor
+    +str category
+    +int amount_cents
+    +text notes
+    +date next_date
+    +int frequency
+    +str frequency_unit
+    +int day_of_month
+    +int number
+    +int idx
+  }
+
+  class Budget {
+    <<budgets>>
+    +int id PK
+    +int user_id FK
+    +str category
+    +str period
+    +int amount_cents
+    +bool rollover
+    +int carried_over_cents
+    UNIQUE user_id + category + period
+  }
+
+  class Goal {
+    <<goals>>
+    +int id PK
+    +int user_id FK
+    +int account_id FK
+    +int target_cents
+    +int monthly_cents
+    +int position
+  }
+
+  class InterestHit {
+    <<interest_hits>>
+    +int id PK
+    +int account_id FK
+    +date date
+    +int amount_cents
+    +int apr_bps
+    +str frequency
+    +int base_cents
+    +bool approved
+    UNIQUE account_id + date
+  }
+
+  class ScheduledPace {
+    <<scheduled_paces>>
+    +int user_id PK FK
+    +str category PK
+  }
+
+  class RecurringAlias {
+    <<recurring_aliases>>
+    +int recurring_id PK FK
+    +str alias PK
+  }
+
+  class RecurringDismissal {
+    <<recurring_dismissals>>
+    +int recurring_id PK FK
+    +int transaction_id PK FK
+  }
+
+  class SeriesDismissal {
+    <<series_dismissals>>
+    +int account_id PK FK
+    +str vendor_key PK
+    +int amount_cents PK
+  }
+
+  User "1" *-- "*" Account : user_id
+  User "1" -- "*" Budget : user_id
+  User "1" *-- "*" Goal : user_id
+  User "1" *-- "*" ScheduledPace : user_id
+  Account "1" *-- "*" Transaction : account_id
+  Account "1" *-- "*" Recurring : account_id
+  Account "1" *-- "*" InterestHit : account_id
+  Account "1" *-- "*" Goal : account_id
+  Account "1" *-- "*" SeriesDismissal : account_id
+  Recurring "*" --> "0..1" Account : loan_account_id
+  Recurring "0..1" o-- "*" Transaction : recurring_id
+  Recurring "1" *-- "*" RecurringAlias : recurring_id
+  Recurring "1" *-- "*" RecurringDismissal : recurring_id
+  Transaction "1" *-- "*" RecurringDismissal : transaction_id
+  Budget ..> Transaction : category + period
+  ScheduledPace ..> Budget : category
+```
+
+**Reading it:** a filled diamond means the row is deleted along with its owner; the hollow diamond means a series groups its payments, which can outlive it; a plain line is a link that doesn't delete; the arrow is a series paying down a loan account; a dashed arrow matches by value, with no foreign key. `transfer_peer_id` points at the other side of a transfer, in the same table.
+
+---
+
 ## Local Development
 
 **Prerequisites:** Docker Desktop, Python 3.13 (pinned in `backend/.python-version`), Node.js 24 LTS (pinned in `frontend/.nvmrc`).
