@@ -27,7 +27,7 @@ account_service = AccountService()
 recurring_service = RecurringService()
 
 # Rows in these categories are pre-flagged as transfers in the preview
-TRANSFER_CATEGORIES = ('transfer', 'payment')
+TRANSFER_CATEGORIES = ('transfer', 'payment', 'transfers', 'payments')
 
 # What to do with rows whose account isn't found: create it, use an existing account, or skip
 UNMATCHED_OPTIONS = ('create', 'account', 'skip')
